@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Extract the official runner supervisor binary directly into your path
-COPY --from=codeberg.org/forgejo/runner:6.0.1 /usr/local/bin/forgejo-runner /usr/local/bin/forgejo-runner
+COPY --from=code.forgejo.org/forgejo/runner:6.2.2 /bin/forgejo-runner /usr/local/bin/forgejo-runner
 
 # 3. Verify all tools are loaded correctly during image compilation
 RUN node --version && npm --version && cargo --version && forgejo-runner --version
