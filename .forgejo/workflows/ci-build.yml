@@ -6,6 +6,8 @@ on:
     - cron: '0 0 * * *'
   workflow_dispatch:
     # Manual trigger anytime
+  push:
+    - main
 
 jobs:
   rebuild:
