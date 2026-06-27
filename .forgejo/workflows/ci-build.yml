@@ -8,6 +8,8 @@ on:
 jobs:
   rebuild:
     runs-on: ubuntu-latest
+    env:
+      DOCKER_HOST: tcp://10.200.200.4:2375
     steps:
       - name: Checkout manifest
         uses: actions/checkout@v4
