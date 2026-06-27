@@ -8,7 +8,7 @@ on:
     # Manual trigger anytime
   push:
     branches:
-      - '**'
+      - 'main'
 
 jobs:
   rebuild:
