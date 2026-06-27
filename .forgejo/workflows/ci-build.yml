@@ -7,8 +7,7 @@ on:
   workflow_dispatch:
     # Manual trigger anytime
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   rebuild:
