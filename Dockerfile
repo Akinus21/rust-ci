@@ -77,7 +77,10 @@ RUN printf '%s\n' \
 # Storage — overlay via fuse-overlayfs is dramatically faster than vfs
 # and still safe/unprivileged, as long as the runner grants /dev/fuse
 # (see note below — this is the one piece outside this Dockerfile).
-RUN printf '[storage]\ndriver = "overlay"\n\n[storage.options]\nmount_program = "/usr/bin/fuse-overlayfs"\n' \
+# runroot/graphroot are set explicitly because podman's auto-detection
+# doesn't work reliably inside a Buildah/BuildKit RUN sandbox.
+RUN mkdir -p /var/lib/containers/storage/tmp && \
+    printf '[storage]\ndriver = "overlay"\nrunroot = "/var/lib/containers/storage/tmp"\ngraphroot = "/var/lib/containers/storage"\n\n[storage.options]\nmount_program = "/usr/bin/fuse-overlayfs"\n' \
     > /etc/containers/storage.conf
 
 # cgroups — no systemd/dbus exists in this container, so the default
