@@ -23,21 +23,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # Cross-compilation toolchains (for bottles job)
     gcc-aarch64-linux-gnu \
     libc6-dev-arm64-cross \
-    # Podman + rootless runtime deps
+    # Podman + Buildah + rootless runtime deps
     podman \
+    buildah \
+    crun \
     fuse-overlayfs \
     uidmap \
     slirp4netns \
     && rm -rf /var/lib/apt/lists/*
 
-# Install buildah
-RUN apt-get update && apt-get install -y buildah && rm -rf /var/lib/apt/lists/*
-
-# Podman: use vfs storage driver (safe default for unprivileged/container envs)
-RUN mkdir -p /etc/containers && \
-    printf '[storage]\ndriver = "vfs"\n' > /etc/containers/storage.conf
-
-# OpenCode via npm
+# Install OpenCode via npm
 RUN npm install -g opencode-ai
 
 # OCX (opencode extension manager) + workspace plugin
@@ -54,16 +49,45 @@ COPY --from=code.forgejo.org/forgejo/runner:6.2.2 /bin/forgejo-runner /usr/local
 RUN mkdir -p /root/.config/opencode
 COPY opencode-config/opencode.json /root/.config/opencode/opencode.json
 
-# Podman rootless configuration
-# Configure subuid/subgid for rootless podman
-RUN echo "root:100000:65536" > /etc/subuid && \
-    echo "root:100000:65536" > /etc/subgid && \
-    mkdir -p /etc/containers && \
-    printf '[storage]\ndriver = "vfs"\n' > /etc/containers/storage.conf && \
-    printf '[registries.insecure]\nregistries = ["forge.akinus21.com"]\n' >> /etc/containers/registries.conf
+# ══════════════════════════════════════════════════════════════
+# Container build tooling config — makes podman/buildah actually
+# work inside a plain, non-systemd, nested container.
+# ══════════════════════════════════════════════════════════════
+
+# subuid/subgid delegation for rootless builds run as root
+RUN printf 'root:100000:65536\n' > /etc/subuid && \
+    printf 'root:100000:65536\n' > /etc/subgid
+
+RUN mkdir -p /etc/containers
+
+# Signature policy — required or every pull/build fails outright.
+# Permissive by design: this is an internal CI build box, not a
+# public-facing image consumer.
+RUN printf '{"default":[{"type":"insecureAcceptAnything"}]}\n' \
+    > /etc/containers/policy.json
+
+# Registries — unqualified-search-registries is mandatory, or short
+# image refs (e.g. "rust:1.85-slim" style FROM lines) fail to resolve.
+RUN printf '%s\n' \
+    'unqualified-search-registries = ["docker.io"]' \
+    > /etc/containers/registries.conf && \
+    printf '\n[registries.insecure]\nregistries = ["forge.akinus21.com"]\n' \
+    >> /etc/containers/registries.conf
+
+# Storage — overlay via fuse-overlayfs is dramatically faster than vfs
+# and still safe/unprivileged, as long as the runner grants /dev/fuse
+# (see note below — this is the one piece outside this Dockerfile).
+RUN printf '[storage]\ndriver = "overlay"\n\n[storage.options]\nmount_program = "/usr/bin/fuse-overlayfs"\n' \
+    > /etc/containers/storage.conf
+
+# cgroups — no systemd/dbus exists in this container, so the default
+# systemd cgroup manager silently hangs or errors. Force cgroupfs +
+# crun, and log to file instead of the (nonexistent) journal.
+RUN printf '[engine]\ncgroup_manager = "cgroupfs"\nevents_logger = "file"\nruntime = "crun"\n' \
+    > /etc/containers/containers.conf
 
 WORKDIR /data
 
 RUN node --version && npm --version && cargo --version && \
     opencode --version && forgejo-runner --version && \
-    ocx --version
+    ocx --version && podman --version && buildah --version
