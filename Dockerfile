@@ -30,6 +30,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     slirp4netns \
     && rm -rf /var/lib/apt/lists/*
 
+# Install buildah
+RUN apt-get update && apt-get install -y buildah && rm -rf /var/lib/apt/lists/*
+
 # Podman: use vfs storage driver (safe default for unprivileged/container envs)
 RUN mkdir -p /etc/containers && \
     printf '[storage]\ndriver = "vfs"\n' > /etc/containers/storage.conf
