@@ -1,4 +1,4 @@
-FROM rust:1.85-slim
+FROM rust:slim
 
 # Install all dependencies needed for GTK4/Webkit browser projects (Iron)
 # plus the standard CI toolchain
